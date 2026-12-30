@@ -1,0 +1,250 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Vida de Campo - Prototipo 0.1</title>
+<style>
+*{box-sizing:border-box;touch-action:none}
+body{margin:0;overflow:hidden;background:#8bb8df;font-family:Arial;color:white}
+canvas{display:block}
+#hud{position:absolute;inset:0;pointer-events:none}
+#top{position:absolute;top:12px;left:12px;background:#101b20bb;padding:12px 16px;border-radius:10px;max-width:75%}
+#mission{font-size:14px;margin-top:6px;color:#ffe6a1}
+#hint{position:absolute;bottom:22%;left:50%;transform:translateX(-50%);background:#101b20cc;padding:10px 15px;border-radius:8px;text-align:center}
+#joystick{position:absolute;bottom:25px;left:25px;width:115px;height:115px;border-radius:50%;background:#ffffff33;border:2px solid #ffffff77;pointer-events:auto}
+#stick{position:absolute;width:48px;height:48px;left:31px;top:31px;border-radius:50%;background:#ffffffaa}
+#look{position:absolute;right:0;top:0;width:55%;height:75%;pointer-events:auto}
+#action{position:absolute;right:28px;bottom:32px;width:85px;height:85px;border-radius:50%;background:#d5a34b;border:3px solid white;color:#1b1b1b;font-weight:bold;pointer-events:auto}
+#start{position:absolute;inset:0;background:#15251ddd;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:25px}
+#start button{padding:15px 30px;font-size:18px;border:0;border-radius:10px;background:#d5a34b;color:#172019;font-weight:bold}
+#rotate{display:none;position:absolute;inset:0;background:#18251f;align-items:center;justify-content:center;text-align:center;padding:30px}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="top">
+    <b>VIDA DE CAMPO</b>
+    <div id="mission">Misión 1: Explorá tu campo</div>
+  </div>
+  <div id="hint">Explorá los alrededores</div>
+  <div id="look"></div>
+  <div id="joystick"><div id="stick"></div></div>
+  <button id="action">USAR</button>
+</div>
+
+<div id="start">
+  <h1>VIDA DE CAMPO</h1>
+  <p>Un nuevo comienzo te espera.</p>
+  <p>Heredaste el campo de tu familia. Es hora de ponerlo en marcha.</p>
+  <button id="play">COMENZAR</button>
+  <small style="margin-top:15px">Prototipo 0.1 · Proyecto De Cero a Juego</small>
+</div>
+
+<div id="rotate">📱<h2>Gir á el celular</h2><p>Este juego está diseñado para jugarse horizontalmente.</p></div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91c4e8);
+scene.fog = new THREE.Fog(0x91c4e8,45,150);
+
+const camera = new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,250);
+camera.position.set(0,1.7,8);
+
+const renderer = new THREE.WebGLRenderer({antialias:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=false;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x63754a,2));
+const sun=new THREE.DirectionalLight(0xfff0d5,2);
+sun.position.set(-20,35,15);
+scene.add(sun);
+
+const mat=(color)=>new THREE.MeshLambertMaterial({color});
+const grass=mat(0x60934c),dirt=mat(0x9b7951);
+const wood=mat(0x795038),roof=mat(0x55403a);
+const white=mat(0xe6e0ce),green=mat(0x416d3c);
+const dark=mat(0x302d28),metal=mat(0x777e7d);
+
+function cube(x,y,z,w,h,d,material){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ o.position.set(x,y,z);scene.add(o);return o;
+}
+function ground(){
+ cube(0,-.3,0,180,.5,180,grass);
+ cube(0,-.025,0,7,.05,180,dirt);
+ cube(0,-.01,12,40,.05,5,dirt);
+}
+function house(x,z){
+ cube(x,1.5,z,9,3,8,wood);
+ const r=new THREE.Mesh(new THREE.ConeGeometry(7,3,4),roof);
+ r.rotation.y=Math.PI/4;r.scale.set(1,.55,.8);
+ r.position.set(x,4,z);scene.add(r);
+ cube(x,1,z+4.05,1.3,2,.15,dark);
+ cube(x-2.5,2,z+4.08,1.5,1.2,.15,white);
+}
+function barn(x,z){
+ cube(x,2,z,12,4,10,mat(0x9b4c3a));
+ cube(x,4.5,z,13,1,11,roof);
+ cube(x,1,z+5.1,4,2,.2,dark);
+}
+function tree(x,z){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2,6),wood);
+ trunk.position.set(x,1,z);scene.add(trunk);
+ const leaves=new THREE.Mesh(new THREE.ConeGeometry(1.8,4,7),green);
+ leaves.position.set(x,3.5,z);scene.add(leaves);
+}
+function cow(x,z){
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.7,.9,.8),white);
+ body.position.set(x,.9,z);scene.add(body);
+ const head=cube(x+.9,1.1,z,.55,.6,.6,white);
+ for(let dx of [-.5,.5])for(let dz of [-.25,.25]){
+  const leg=cube(x+dx,.35,z+dz,.17,.7,.17,dark);
+ }
+ cube(x+1.15,1.35,z,.12,.2,.12,dark);
+}
+ground();
+house(-12,-8);
+barn(12,-10);
+for(let i=0;i<28;i++){
+ let x=(Math.random()-.5)*110,z=(Math.random()-.5)*110;
+ if(Math.abs(x)<20&&Math.abs(z)<20)continue;
+ tree(x,z);
+}
+cow(15,-2);cow(18,-3);cow(14,-5);
+
+const objects=[];
+function marker(x,z,label){
+ const o=new THREE.Mesh(
+ new THREE.CylinderGeometry(.8,.8,.12,16),
+ mat(0xf4c443));
+ o.position.set(x,.1,z);scene.add(o);
+ const beacon=new THREE.Mesh(
+ new THREE.ConeGeometry(.35,.8,8),mat(0xffe36e));
+ beacon.position.set(x,1,z);scene.add(beacon);
+ objects.push({x,z,label,done:false,beacon});
+}
+marker(-12,-2,"la casa");
+marker(12,-2,"el galpón");
+marker(16,-7,"los animales");
+
+let mission=0;
+const missions=[
+ "Misión 1: Visitá tu casa",
+ "Misión 2: Revisá el galpón",
+ "Misión 3: Visitá los animales",
+ "¡Misión completada! Tu campo está en marcha."
+];
+const missionText=document.getElementById("mission");
+const hint=document.getElementById("hint");
+const action=document.getElementById("action");
+
+function updateMission(){
+ missionText.textContent=missions[mission];
+ if(mission===3)hint.textContent="¡Bienvenido a tu nueva vida!";
+}
+updateMission();
+
+const player={x:0,z:8,yaw:0,pitch:0};
+let forward=0,side=0,started=false;
+const speed=7;
+const joystick=document.getElementById("joystick");
+const stick=document.getElementById("stick");
+let joyId=null;
+joystick.addEventListener("pointerdown",e=>{
+ joyId=e.pointerId;joystick.setPointerCapture(joyId);
+ moveJoy(e);
+});
+joystick.addEventListener("pointermove",e=>{
+ if(e.pointerId===joyId)moveJoy(e);
+});
+function moveJoy(e){
+ const r=joystick.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(dx,dy),max=34;
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ stick.style.transform=`translate(${dx}px,${dy}px)`;
+ side=dx/max;forward=-dy/max;
+}
+function resetJoy(){
+ joyId=null;side=0;forward=0;stick.style.transform="";
+}
+joystick.addEventListener("pointerup",resetJoy);
+joystick.addEventListener("pointercancel",resetJoy);
+
+const look=document.getElementById("look");
+let lookId=null,lastX=0,lastY=0;
+look.addEventListener("pointerdown",e=>{
+ lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+ look.setPointerCapture(lookId);
+});
+look.addEventListener("pointermove",e=>{
+ if(e.pointerId!==lookId)return;
+ player.yaw-=(e.clientX-lastX)*.004;
+ player.pitch-=(e.clientY-lastY)*.003;
+ player.pitch=THREE.MathUtils.clamp(player.pitch,-1.2,1.2);
+ lastX=e.clientX;lastY=e.clientY;
+});
+look.addEventListener("pointerup",()=>lookId=null);
+look.addEventListener("pointercancel",()=>lookId=null);
+
+action.addEventListener("pointerdown",()=>{
+ if(!started)return;
+ const target=objects[mission];
+ if(!target)return;
+ const distance=Math.hypot(player.x-target.x,player.z-target.z);
+ if(distance<5){
+  target.done=true;
+  target.beacon.visible=false;
+  mission=Math.min(mission+1,3);
+  updateMission();
+ }else{
+  hint.textContent="Acercate al objetivo para interactuar";
+ }
+});
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(started){
+  const dx=(-Math.sin(player.yaw)*forward+
+            Math.cos(player.yaw)*side)*speed*dt;
+  const dz=(-Math.cos(player.yaw)*forward-
+            Math.sin(player.yaw)*side)*speed*dt;
+  player.x+=dx;player.z+=dz;
+  player.x=THREE.MathUtils.clamp(player.x,-75,75);
+  player.z=THREE.MathUtils.clamp(player.z,-75,75);
+  camera.position.set(player.x,1.7,player.z);
+  camera.rotation.order="YXZ";
+  camera.rotation.set(player.pitch,player.yaw,0);
+  if(mission<3){
+   const t=objects[mission];
+   const d=Math.hypot(player.x-t.x,player.z-t.z);
+   hint.textContent=d<5?"Presioná USAR":"Objetivo: "+t.label;
+   t.beacon.position.y=1+Math.sin(performance.now()*.003)*.15;
+  }
+ }
+ renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();
+document.getElementById("play").onclick=()=>{
+ started=true;document.getElementById("start").style.display="none";
+};
+animate();
+
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
